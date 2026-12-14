@@ -1,4 +1,9 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
 <meta name="description" content="Desafio da Veri · Casa da APS: estrutura, processo e resultado na APS. Gestão na Saúde · Verineida Lima.">
 <title>Casa da APS</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -236,6 +241,8 @@ header h1{color:#fff;text-shadow:3px 3px 0 #ffcc00}
 .cert .btn.share{background:#fff;color:#2b70e4}
 
 </style>
+</head>
+<body>
 <header>
   <div class="wrap">
     <div class="eyebrow">Desafio da Veri · Temporada 3</div>
@@ -289,7 +296,7 @@ const TEMPO = 400;      /* segundos por tentativa */
 const WORKSHOP = "https://chk.eduzz.com/2410212?utm_source=missao&p=1";   /* Workshop APS 7ª edição · R$ 29,90 */
 const ESCOLA = "https://chk.eduzz.com/1685510?utm_source=missao&p=1";     /* Escola de Gestão na Saúde · R$ 997,00 */
 const PLANILHA = "https://script.google.com/macros/s/AKfycbwbV07aXTrIZkew00vvBVN4RjVCmGN3iG6mXM8VshExpnTrY3h3XNYn__4amgqa6GZf/exec";       /* endereço /exec do Apps Script (planilha única dos desafios) */
-const AUTO_REGISTRO = false;
+const AUTO_REGISTRO = true;
 const DESAFIO = "Casa da APS";
 const MURAL = { caixinhaMeta: 30, caixinhaAtual: 0, recado: "A obra começa segunda, 14/12. Ative as notificações dos Stories para não perder as palavras-chave." };
 
@@ -325,6 +332,20 @@ function sincroniza(){
   (r.abertas||[]).forEach(a=>{ if(!S.abertas.includes(a)){ S.abertas.push(a); mudou=true; } });
   for(const id in S.feitas) delete S.inicio[id];
   return mudou;
+}
+/* Recupera envios que não chegaram à planilha (ex.: arquivo publicado com o envio desligado):
+   ao abrir a página, manda a inscrição e cada missão concluída que ainda não foi enviada deste aparelho */
+function reenviaPendentes(){
+  if(!PLANILHA || !AUTO_REGISTRO || !S.nome) return;
+  try{
+    const mi=`${KEY}-env-inscricao-ok`;
+    if(!localStorage.getItem(mi)){ enviaPlanilha("inscricao"); localStorage.setItem(mi,String(Date.now())); }
+    Object.keys(S.feitas).map(Number).sort((a,b)=>a-b).forEach(id=>{
+      const r=S.resp[id]||{};
+      enviaPlanilha("missao",{missao:String(id),ptsmissao:String(S.pts[id]||0),resultado:r.win?"cumpriu":"falhou",tentativas:String(r.tries||VIDAS)});
+    });
+    if(Object.keys(S.feitas).length===DADOS.length) enviaPlanilha("conclusao",{});
+  }catch(e){}
 }
 window.addEventListener("storage",ev=>{ if(ev.key!==KEY) return; if(sincroniza()){ save(); renderAll(); } });
 
@@ -377,7 +398,7 @@ function renderWho(){
       const v=$("#nome").value.trim(), i=$("#insta").value.trim().replace(/^@+/,"").toLowerCase(), m=$("#nome-msg");
       if(v.length<2){ m.textContent="Escreva seu nome."; $("#nome").focus(); return; }
       if(!ARROBA.test(i)){ m.textContent="Confira seu @: só letras, números, ponto e sublinhado, sem espaço. Exemplo: @maria.enf"; $("#insta").focus(); return; }
-      S.nome=v; S.insta=i; if(!S.id) S.id=novoId(); save(); enviaPlanilha("inscricao"); renderAll(); });
+      S.nome=v; S.insta=i; if(!S.id) S.id=novoId(); save(); enviaPlanilha("inscricao"); try{ localStorage.setItem(`${KEY}-env-inscricao-ok`,String(Date.now())); }catch(e){} renderAll(); });
     $("#f-cod2").addEventListener("submit",e=>{ e.preventDefault(); if(lerCodigo($("#cod2").value)) renderAll(); else $("#cod2-msg").textContent="Esse código não funcionou. Confira se copiou inteiro, começando por CA-."; });
   } else {
     const p=total();
@@ -592,8 +613,9 @@ function renderMural(){
 function renderOfertas(){ $("#ofertas").innerHTML=ofertaWorkshop("h2")+ofertaEscola("h2"); }
 function renderAll(){ renderWho(); renderMapa(); renderMural(); renderOfertas(); if(!$("#sheet").hidden) renderPanel(); }
 renderAll();
+reenviaPendentes();
 $("#fechar").onclick=closeMission; $("#voltar").onclick=closeMission;
 
 </script>
-
-</body></html>
+</body>
+</html>
